@@ -5,6 +5,9 @@
 html,
 body {
   background-color: #060a13;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(56, 189, 248, 0.08), transparent),
+    radial-gradient(ellipse 60% 40% at 85% 15%, rgba(167, 139, 250, 0.06), transparent);
   color: #e2e8f0;
   margin: 0;
   padding: 0;
@@ -20,6 +23,7 @@ input[type="range"] {
   border-radius: 999px;
   background: #1e293b;
   outline: none;
+  cursor: pointer;
 }
 
 input[type="range"]::-webkit-slider-thumb {
@@ -32,6 +36,11 @@ input[type="range"]::-webkit-slider-thumb {
   border: 2px solid #060a13;
   box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
   cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
 }
 
 input[type="range"].slider-emerald::-webkit-slider-thumb {
@@ -71,4 +80,47 @@ canvas {
 .thin-scroll::-webkit-scrollbar-thumb {
   background: #1e293b;
   border-radius: 999px;
+}
+
+/* Delayed explanatory popover */
+.aether-popover {
+  position: fixed;
+  z-index: 100;
+  max-width: 268px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(10, 16, 30, 0.96);
+  border: 1px solid rgba(100, 116, 139, 0.45);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(56, 189, 248, 0.12) inset;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.aether-popover[data-placement="bottom"] {
+  transform: translateY(-4px) scale(0.98);
+}
+
+.aether-popover.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.aether-popover-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: 0.01em;
+  margin-bottom: 3px;
+}
+
+.aether-popover-body {
+  font-size: 11px;
+  line-height: 1.45;
+  color: #cbd5e1;
 }

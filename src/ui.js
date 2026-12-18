@@ -8,6 +8,29 @@ import {
   freqToNoteInfo
 } from './constants.js';
 
+const WORLD_TIPS = {
+  harmonic: 'Natural acoustic overtones (1, 2, 3, 4, 5, 6, 7). Produces warm, familiar just-intonation chords.',
+  golden: 'Golden Ratio overtones (φⁿ). Non-octave harmony where 1.62× acts like the octave.',
+  bell: 'Metallic Indonesian gamelan bell partials with shimmering interlocking percussion.',
+  bohlen: 'Odd harmonics only (1, 3, 5, 7, 9, 11). Built around the wide 3:1 tritave instead of an octave.',
+  prime: 'Prime-number overtones (1, 2, 3, 5, 7, 11, 13). Bright, edgy microtonal harmonies with a syncopated groove.',
+  stretched: 'Stretched FM partials (2.20× octave). Glassy, otherworldly intervals and crisp polyrhythms.'
+};
+
+const FUNCTION_TIPS = {
+  home: 'Home (I): The tonal center where phrases feel grounded and resolved.',
+  mediant: 'Mediant (III): A warm, colorful stepping-stone chord derived from the spectrum.',
+  subdom: 'Subdominant (IV): Opens the harmony outward and builds gentle forward motion.',
+  dominant: 'Dominant (V): Creates strong harmonic pull back toward the Home root.',
+  color: 'Color (VI): A rich, unexpected harmonic shade unique to this Tuning World.'
+};
+
+const FEEL_TIPS = {
+  harp: 'Plucked, sparkling articulation with active rhythmic arpeggios and crisp staccato bounces.',
+  felt: 'Soft, cushioned attack like a felt piano — balanced between pulse and sustain.',
+  bowed: 'Slow, swelling sustained chords like strings or bowed glass.'
+};
+
 export function getDomRefs() {
   const byId = (id) => document.getElementById(id);
   return {
@@ -50,8 +73,6 @@ export function getDomRefs() {
     selDriftMode: byId('selDriftMode'),
     sldHomeGravity: byId('sldHomeGravity'),
     valHomeGravity: byId('valHomeGravity'),
-    chkShowNotes: byId('chkShowNotes'),
-    chkShow12TET: byId('chkShow12TET'),
     btnClearMemory: byId('btnClearMemory'),
     lblPseudoOct: byId('lblPseudoOct'),
     grammarList: byId('grammarList'),
@@ -75,7 +96,6 @@ export function getDomRefs() {
     btnToggleLead: byId('btnToggleLead'),
     btnToggleCounter: byId('btnToggleCounter'),
     btnToggleGroove: byId('btnToggleGroove'),
-    btnToggleNotes: byId('btnToggleNotes'),
     liveScoreList: byId('liveScoreList'),
     hoverReadout: byId('hoverReadout'),
     valleyChips: byId('valleyChips'),
@@ -109,6 +129,8 @@ export function createUI(dom, state, actions) {
       btn.className = active
         ? 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500/20 text-white border border-sky-400/60 shadow-sm transition-all'
         : 'px-2.5 py-1 rounded-lg text-[11px] font-medium bg-obsidian/80 text-slate-400 border border-slate-800 hover:text-slate-200 hover:border-slate-600 transition-all';
+      btn.dataset.tipTitle = w.name;
+      btn.dataset.tip = WORLD_TIPS[w.id] || 'Switches the active overtone spectrum and emergent scale.';
       btn.innerHTML = `<span class="inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle" style="background:${w.accent}"></span>${w.short}`;
       btn.addEventListener('click', () => actions.onSelectWorld(idx));
       dom.worldBar.appendChild(btn);
@@ -132,13 +154,15 @@ export function createUI(dom, state, actions) {
 
       const el = document.createElement('button');
       el.className = [
-        'text-left rounded-xl px-2 py-1.5 border transition-all flex flex-col gap-0.5',
+        'text-left rounded-xl px-2.5 py-1.5 border transition-all flex flex-col gap-0.5',
         isSel
           ? 'bg-surface border-sky-400/75 shadow-md shadow-sky-500/10'
           : isNow
             ? 'bg-obsidian/95 border-emerald-400/45'
             : 'bg-obsidian/70 border-slate-800/80 hover:border-slate-600'
       ].join(' ');
+      el.dataset.tipTitle = `Bar ${b + 1} (${fn.label} · ${noteInfo.compact})`;
+      el.dataset.tip = `Click to jump here and edit this bar's harmonic root, articulation feel (${bar.feel}), or loop toggle.`;
 
       el.innerHTML = `
         <div class="flex items-center justify-between w-full">
@@ -147,7 +171,7 @@ export function createUI(dom, state, actions) {
         </div>
         <div class="flex items-center justify-between w-full">
           <span class="text-[11px] font-semibold" style="color:${fn.color}">${fn.short}</span>
-          <span class="text-[9.5px] font-mono text-slate-300">${state.showNotes ? noteInfo.name : `${ratio.toFixed(2)}×`}</span>
+          <span class="text-[9.5px] font-mono text-slate-300">${noteInfo.name}</span>
         </div>
       `;
       el.addEventListener('click', () => actions.onSelectBar(b));
@@ -168,6 +192,8 @@ export function createUI(dom, state, actions) {
         : 'px-2 py-0.5 rounded-md text-[10.5px] text-slate-400 bg-panel/70 border border-slate-800 hover:text-slate-200';
       btn.style.color = active ? fn.color : '';
       btn.textContent = fn.label;
+      btn.dataset.tipTitle = `${fn.label} (${fn.short})`;
+      btn.dataset.tip = FUNCTION_TIPS[fn.key];
       btn.addEventListener('click', () => actions.onSelectBarRoot(state.selectedBar, fn.key));
       dom.rootSelector.appendChild(btn);
     });
@@ -180,6 +206,8 @@ export function createUI(dom, state, actions) {
         ? 'px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-violet-500/25 border border-violet-400/50 text-violet-100'
         : 'px-2 py-0.5 rounded-md text-[10.5px] text-slate-400 bg-panel/70 border border-slate-800 hover:text-slate-200';
       btn.textContent = fl.label;
+      btn.dataset.tipTitle = `${fl.label} Feel`;
+      btn.dataset.tip = FEEL_TIPS[fl.key];
       btn.addEventListener('click', () => actions.onSelectBarFeel(state.selectedBar, fl.key));
       dom.feelSelector.appendChild(btn);
     });
@@ -189,8 +217,8 @@ export function createUI(dom, state, actions) {
       ? `↻ Looping B${state.selectedBar + 1}`
       : `↻ Loop Bar ${state.selectedBar + 1}`;
     dom.btnLoopBar.className = loopingThis
-      ? 'ml-1 px-2 py-0.5 rounded-lg bg-sky-500/25 border border-sky-400/60 text-sky-100 font-semibold transition-colors'
-      : 'ml-1 px-2 py-0.5 rounded-lg bg-obsidian border border-slate-700 text-slate-300 hover:border-sky-400 hover:text-sky-200 transition-colors font-medium';
+      ? 'ml-1 px-2.5 py-0.5 rounded-lg bg-sky-500/25 border border-sky-400/60 text-sky-100 font-semibold transition-colors'
+      : 'ml-1 px-2.5 py-0.5 rounded-lg bg-obsidian border border-slate-700 text-slate-300 hover:border-sky-400 hover:text-sky-200 transition-colors font-medium';
   }
 
   function renderGrammarUI() {
@@ -201,7 +229,9 @@ export function createUI(dom, state, actions) {
       const r = state.grammar[fn.key] || 1.0;
       const ni = freqToNoteInfo(refHz * r);
       const cell = document.createElement('div');
-      cell.className = 'rounded-lg bg-panel/90 border border-slate-800/80 py-1 px-1';
+      cell.className = 'rounded-lg bg-panel/90 border border-slate-800/80 py-1 px-1 cursor-default';
+      cell.dataset.tipTitle = `${fn.label} · ${r.toFixed(2)}× (${ni.compact})`;
+      cell.dataset.tip = FUNCTION_TIPS[fn.key];
       cell.innerHTML = `
         <div class="text-[9.5px] font-semibold" style="color:${fn.color}">${fn.short}</div>
         <div class="text-[9.5px] font-mono text-slate-200">${r.toFixed(2)}×</div>
@@ -220,10 +250,9 @@ export function createUI(dom, state, actions) {
       const btn = document.createElement('button');
       btn.className =
         'shrink-0 px-2.5 py-1 rounded-lg bg-obsidian/90 border border-emerald-500/30 hover:border-emerald-400 text-[10.5px] font-mono text-emerald-200 hover:bg-emerald-500/15 transition-all active:scale-95';
-      btn.innerHTML = state.showNotes
-        ? `<span>${r.toFixed(2)}×</span> <span class="text-slate-400">·</span> <span class="${ni.isClose12TET ? 'text-sky-200' : 'text-amber-200'}">${ni.compact}</span>`
-        : `${r.toFixed(2)}× (${Math.round(freq)}Hz)`;
-      btn.title = `Audition emergent valley #${idx + 1} on Lead M`;
+      btn.innerHTML = `<span>${r.toFixed(2)}×</span> <span class="text-slate-500">·</span> <span class="${ni.isClose12TET ? 'text-sky-200' : 'text-amber-200'}">${ni.compact}</span>`;
+      btn.dataset.tipTitle = `Valley #${idx + 1} (${r.toFixed(2)}× · ${Math.round(freq)} Hz)`;
+      btn.dataset.tip = `A pure low-roughness interval discovered from the current spectrum. Click to audition it on the Lead voice.`;
       btn.addEventListener('click', () => {
         let targetLog = state.currentRootLog + Math.log2(r);
         const octLog = Math.log2(Math.max(1.38, state.pseudoOctaveRatio));
@@ -244,7 +273,7 @@ export function createUI(dom, state, actions) {
     if (state.lead.enabled) {
       items.push({
         tag: '◆ M',
-        role: 'Lead',
+        role: 'Lead Melody',
         hz: Math.pow(2, state.lead.x),
         color: '#38bdf8',
         active: state.lead.sounding
@@ -253,7 +282,7 @@ export function createUI(dom, state, actions) {
     if (state.counter.enabled) {
       items.push({
         tag: '⬡ C',
-        role: 'Counter',
+        role: 'Counter-Melody',
         hz: Math.pow(2, state.counter.x),
         color: '#e879f9',
         active: state.counter.sounding
@@ -263,7 +292,7 @@ export function createUI(dom, state, actions) {
       const v = state.voices[i];
       items.push({
         tag: i === 0 ? 'B' : `${i + 1}`,
-        role: i === 0 ? 'Bass' : 'Chord',
+        role: i === 0 ? 'Bass Root' : `Chord Voice ${i + 1}`,
         hz: Math.pow(2, v.x),
         color: v.color,
         active: true
@@ -276,9 +305,11 @@ export function createUI(dom, state, actions) {
       const ni = freqToNoteInfo(it.hz);
       const centsColor = ni.isClose12TET ? 'text-emerald-300' : 'text-amber-300';
       const row = document.createElement('div');
-      row.className = `flex items-center justify-between gap-1 px-2 py-1 rounded-lg border ${
+      row.className = `flex items-center justify-between gap-1 px-2 py-1 rounded-lg border cursor-default ${
         it.active ? 'bg-panel/90 border-slate-700/80' : 'bg-panel/35 border-slate-800/60 opacity-55'
       }`;
+      row.dataset.tipTitle = `${it.role} · ${ni.compact}`;
+      row.dataset.tip = `Currently at ${Math.round(it.hz)} Hz (${ni.isClose12TET ? 'close to standard piano tuning' : 'microtonally between piano keys'}).`;
       row.innerHTML = `
         <span class="text-[10.5px] font-bold font-mono shrink-0" style="color:${it.color}">${it.tag}</span>
         <span class="text-[11.5px] font-bold font-mono text-white">${ni.name}</span>
@@ -297,10 +328,10 @@ export function createUI(dom, state, actions) {
     dom.lblLiveDissonance.textContent = `${dWord} • ${d.toFixed(2)}`;
     dom.lblLiveDissonance.className =
       d < 0.28
-        ? 'text-[11px] font-mono px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300'
+        ? 'text-[11px] font-mono px-2.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 cursor-default'
         : d < 0.56
-          ? 'text-[11px] font-mono px-2 py-0.5 rounded-md bg-violet-500/15 border border-violet-500/30 text-violet-200'
-          : 'text-[11px] font-mono px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-200';
+          ? 'text-[11px] font-mono px-2.5 py-0.5 rounded-md bg-violet-500/15 border border-violet-500/30 text-violet-200 cursor-default'
+          : 'text-[11px] font-mono px-2.5 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-200 cursor-default';
   }
 
   return {

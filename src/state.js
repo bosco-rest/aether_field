@@ -104,14 +104,12 @@ export function createInitialState() {
     dissonanceMax: 1,
     liveChordDissonance: 0.14,
 
-    // Mix & View
+    // Mix
     masterVolume: 0.74,
     leadVolume: 0.78,
     counterVolume: 0.68,
     reverbMix: 0.45,
     warmth: 0.62,
-    showNotes: true,
-    show12TET: true,
 
     // Pointer Interaction State
     draggingVoiceIdx: -1, // -1 none, 0..N-1 chord/bass, -2 lead M, -3 counter C

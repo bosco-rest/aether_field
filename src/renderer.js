@@ -194,7 +194,7 @@ export function createRenderer(dom, state) {
         drawRoundedRect(tCtx, nx + 0.5, ny - 5, nw, 10, 3);
         tCtx.fill();
 
-        if (state.showNotes && (isNow || n.dur >= 4)) {
+        if (isNow || n.dur >= 4) {
           const hz = n.playedHz || Math.pow(2, normToLeadLog(normVal));
           const ni = freqToNoteInfo(hz);
           tCtx.fillStyle = isNow ? '#e0f2fe' : 'rgba(186, 230, 253, 0.72)';
@@ -226,7 +226,7 @@ export function createRenderer(dom, state) {
         drawRoundedRect(tCtx, nx + 0.5, ny - 3.5, nw, 7.5, 2.5);
         tCtx.fill();
 
-        if (state.showNotes && isNow) {
+        if (isNow) {
           const hz = cn.playedHz || Math.pow(2, normToLeadLog(normVal));
           const ni = freqToNoteInfo(hz);
           tCtx.fillStyle = '#fae8ff';
@@ -358,26 +358,24 @@ export function createRenderer(dom, state) {
     fCtx.clearRect(0, 0, W, H);
 
     // 1. Subtle 12-TET Piano Grid & Classical Note Axis
-    if (state.show12TET) {
-      for (let midi = 42; midi <= 85; midi++) {
-        const logF = midiToLog(midi);
-        if (logF < MIN_LOG || logF > MAX_LOG) continue;
-        const x = logToX(logF);
-        const pc = midi % 12;
-        const isC = pc === 0;
-        const isBlack = [1, 3, 6, 8, 10].includes(pc);
+    for (let midi = 42; midi <= 85; midi++) {
+      const logF = midiToLog(midi);
+      if (logF < MIN_LOG || logF > MAX_LOG) continue;
+      const x = logToX(logF);
+      const pc = midi % 12;
+      const isC = pc === 0;
+      const isBlack = [1, 3, 6, 8, 10].includes(pc);
 
-        fCtx.strokeStyle = isC
-          ? 'rgba(56, 189, 248, 0.22)'
-          : isBlack
-            ? 'rgba(30, 41, 59, 0.28)'
-            : 'rgba(51, 65, 85, 0.22)';
-        fCtx.lineWidth = isC ? 1.1 : 0.7;
-        fCtx.beginPath();
-        fCtx.moveTo(x, topPad);
-        fCtx.lineTo(x, H - botPad);
-        fCtx.stroke();
-      }
+      fCtx.strokeStyle = isC
+        ? 'rgba(56, 189, 248, 0.22)'
+        : isBlack
+          ? 'rgba(30, 41, 59, 0.28)'
+          : 'rgba(51, 65, 85, 0.22)';
+      fCtx.lineWidth = isC ? 1.1 : 0.7;
+      fCtx.beginPath();
+      fCtx.moveTo(x, topPad);
+      fCtx.lineTo(x, H - botPad);
+      fCtx.stroke();
     }
 
     for (const tk of FIELD_NOTE_TICKS) {
@@ -611,7 +609,7 @@ export function createRenderer(dom, state) {
       fCtx.fillText(i === 0 ? 'B' : `${i + 1}`, vx, vy + 0.5);
 
       fCtx.textBaseline = 'alphabetic';
-      const lbl = state.showNotes ? ni.compact : `${Math.round(hz)}Hz`;
+      const lbl = ni.compact;
       fCtx.font = '600 9.5px "JetBrains Mono", monospace';
       const tw = fCtx.measureText(lbl).width + 8;
       const lx = Math.max(leftPad + 2, Math.min(W - rightPad - tw - 2, vx - tw * 0.5));
@@ -619,7 +617,7 @@ export function createRenderer(dom, state) {
       fCtx.fillStyle = 'rgba(6, 10, 19, 0.82)';
       drawRoundedRect(fCtx, lx, ly - 10, tw, 13, 4);
       fCtx.fill();
-      fCtx.fillStyle = state.showNotes ? (ni.isClose12TET ? '#a7f3d0' : '#fde68a') : '#e2e8f0';
+      fCtx.fillStyle = ni.isClose12TET ? '#a7f3d0' : '#fde68a';
       fCtx.textAlign = 'center';
       fCtx.fillText(lbl, lx + tw * 0.5, ly);
       fCtx.restore();
@@ -665,7 +663,7 @@ export function createRenderer(dom, state) {
       fCtx.fillText('M', lx, ly + 0.5);
 
       fCtx.textBaseline = 'alphabetic';
-      const lbl = isRest ? 'rest' : state.showNotes ? ni.compact : `${Math.round(hz)}Hz`;
+      const lbl = isRest ? 'rest' : ni.compact;
       fCtx.font = '700 10px "JetBrains Mono", monospace';
       const tw = fCtx.measureText(lbl).width + 10;
       const bx = Math.max(leftPad + 2, Math.min(W - rightPad - tw - 2, lx - tw * 0.5));
@@ -721,7 +719,7 @@ export function createRenderer(dom, state) {
       fCtx.fillText('C', cx, cy + 0.5);
 
       fCtx.textBaseline = 'alphabetic';
-      const lbl = isRest ? 'rest' : state.showNotes ? ni.compact : `${Math.round(hz)}Hz`;
+      const lbl = isRest ? 'rest' : ni.compact;
       fCtx.font = '700 9.5px "JetBrains Mono", monospace';
       const tw = fCtx.measureText(lbl).width + 10;
       const bx = Math.max(leftPad + 2, Math.min(W - rightPad - tw - 2, cx - tw * 0.5));

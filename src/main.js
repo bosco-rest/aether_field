@@ -38,6 +38,7 @@ import {
   swingOffsetSec
 } from './rhythm.js';
 import { state } from './state.js';
+import { initPopovers } from './tooltip.js';
 import { createUI, getDomRefs } from './ui.js';
 
 const dom = getDomRefs();
@@ -148,7 +149,7 @@ function syncParamsFromPlayhead() {
 
   const melHz = Math.pow(2, normToLeadLog(melVal));
   const melNi = freqToNoteInfo(melHz);
-  dom.valCurveMelody.textContent = state.showNotes ? melNi.name : `${Math.round(melHz)}Hz`;
+  dom.valCurveMelody.textContent = melNi.name;
   dom.valCurveTension.textContent = tenVal.toFixed(2);
   dom.valCurveMorph.textContent = morVal.toFixed(2);
   dom.valCurveVar.textContent = varVal.toFixed(2);
@@ -597,28 +598,6 @@ function bindControls() {
       : 'text-[11px] font-medium px-2.5 py-1 rounded-lg bg-obsidian/80 border border-slate-800 text-slate-400 transition-all active:scale-95';
   });
 
-  const syncNotesToggleUI = () => {
-    dom.chkShowNotes.checked = state.showNotes;
-    dom.btnToggleNotes.textContent = state.showNotes ? '♩ Notes ON' : '♩ Hz Mode';
-    dom.btnToggleNotes.className = state.showNotes
-      ? 'text-[11px] font-medium px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 transition-all active:scale-95'
-      : 'text-[11px] font-medium px-2.5 py-1 rounded-lg bg-obsidian/80 border border-slate-800 text-slate-400 transition-all active:scale-95';
-    ui.renderBarStrip();
-    ui.renderValleyChips();
-    syncParamsFromPlayhead();
-  };
-  dom.btnToggleNotes.addEventListener('click', () => {
-    state.showNotes = !state.showNotes;
-    syncNotesToggleUI();
-  });
-  dom.chkShowNotes.addEventListener('change', (e) => {
-    state.showNotes = e.target.checked;
-    syncNotesToggleUI();
-  });
-  dom.chkShow12TET.addEventListener('change', (e) => {
-    state.show12TET = e.target.checked;
-  });
-
   // Studio sliders & selectors
   dom.sldVolume.addEventListener('input', (e) => {
     state.masterVolume = parseFloat(e.target.value);
@@ -784,7 +763,8 @@ function tick(ts) {
   requestAnimationFrame(tick);
 }
 
-// Wire up interactions, controls, and boot
+// Wire up interactions, controls, delayed popovers, and boot
+initPopovers({ delayMs: 420 });
 bindControls();
 bindInteractions({
   dom,
