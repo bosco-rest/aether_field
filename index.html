@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Aether Field — Scaleless Counterpoint Composer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
+          colors: {
+            obsidian: '#060a13',
+            panel: '#0d1424',
+            surface: '#131d33'
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body class="min-h-screen bg-obsidian text-slate-200 font-sans antialiased">
+
+  <!-- Main Workspace Container -->
+  <div class="max-w-6xl mx-auto px-2.5 sm:px-4 py-3 flex flex-col gap-3">
+
+    <!-- 1. TOP HEADER & TRANSPORT BAR -->
+    <header class="bg-panel/90 backdrop-blur-md border border-slate-800/90 rounded-2xl px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-xl shadow-black/40">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-400 via-violet-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-violet-500/25 shrink-0">
+          <svg class="w-4 h-4 text-obsidian" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M2 12c2.5-6 5-6 7.5 0s5 6 7.5 0 3.5-3 5 0" stroke-linecap="round" />
+            <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-white leading-none">Aether Field</h1>
+            <span class="hidden sm:inline-block text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30">Scaleless Counterpoint</span>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-tight mt-0.5">Harmonic &amp; melodic physics directly on frequencies</p>
+        </div>
+      </div>
+
+      <!-- Song Blueprint + Transport Controls -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <select id="selBlueprint" title="Song Blueprint" class="bg-obsidian/90 border border-slate-700/90 text-slate-200 text-xs font-medium rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-sky-400">
+          <option value="0">Harmonic Nocturne</option>
+          <option value="1">Golden Song (φⁿ)</option>
+          <option value="2">Gamelan Courtyard</option>
+          <option value="3">Prime Groove</option>
+          <option value="4">Tritave Cathedral</option>
+        </select>
+
+        <!-- Play / Stop -->
+        <button id="btnPlay" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-obsidian font-bold text-xs shadow-lg shadow-emerald-500/25 hover:brightness-110 active:scale-95 transition-all">
+          <span id="playIcon">▶</span>
+          <span id="playLabel">Play</span>
+        </button>
+
+        <!-- BPM Stepper -->
+        <div class="flex items-center bg-obsidian/90 border border-slate-800 rounded-xl overflow-hidden">
+          <button id="btnBpmDown" class="px-2 py-1.5 text-slate-400 hover:text-white hover:bg-slate-800/80 text-xs font-mono transition-colors" title="Decrease tempo">−</button>
+          <span id="valBpm" class="px-1.5 text-xs font-mono text-slate-200 min-w-[54px] text-center">88 BPM</span>
+          <button id="btnBpmUp" class="px-2 py-1.5 text-slate-400 hover:text-white hover:bg-slate-800/80 text-xs font-mono transition-colors" title="Increase tempo">+</button>
+        </div>
+
+        <!-- Motif / Mutate -->
+        <button id="btnNewMotif" class="px-2.5 py-1.5 rounded-xl bg-sky-500/15 border border-sky-500/35 text-sky-200 hover:bg-sky-500/25 text-xs font-medium active:scale-95 transition-all" title="Generate a fresh 2-bar melodic motif inside current Tuning World">
+          ♪ New Motif
+        </button>
+        <button id="btnMutate" class="px-2.5 py-1.5 rounded-xl bg-violet-500/15 border border-violet-500/35 text-violet-200 hover:bg-violet-500/25 text-xs font-medium active:scale-95 transition-all" title="Mutate chord progression, curves and motif">
+          ✦ Mutate
+        </button>
+
+        <!-- Studio & Guide toggles -->
+        <button id="btnStudio" class="px-2.5 py-1.5 rounded-xl bg-obsidian/90 border border-slate-700/80 text-slate-300 hover:text-white hover:border-slate-500 text-xs font-medium active:scale-95 transition-all">
+          ⚙ Studio
+        </button>
+        <button id="btnGuide" class="w-7 h-7 rounded-xl bg-obsidian/90 border border-slate-700/80 text-slate-300 hover:text-white hover:border-slate-500 text-xs font-bold flex items-center justify-center active:scale-95 transition-all" title="How it works">
+          ?
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. COLLAPSIBLE STUDIO DRAWER -->
+    <section id="studioDrawer" class="hidden bg-panel/95 border border-slate-800/90 rounded-2xl p-3 sm:p-4 shadow-xl shadow-black/30">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <!-- Col 1: Mix & Voices -->
+        <div class="bg-obsidian/70 rounded-xl p-3 border border-slate-800/80 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Mix &amp; Ensemble</span>
+            <button id="btnUnpinAll" class="text-[10.5px] px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-amber-300 transition-colors">Unpin Drones</button>
+          </div>
+          <div class="grid grid-cols-2 gap-x-3 gap-y-2">
+            <div>
+              <div class="flex items-center justify-between text-[11px] mb-1">
+                <span class="text-slate-400">Master</span>
+                <span id="valVolume" class="font-mono text-slate-300">74%</span>
+              </div>
+              <input id="sldVolume" type="range" min="0" max="1" step="0.01" value="0.74" class="w-full slider-emerald" />
+            </div>
+            <div>
+              <div class="flex items-center justify-between text-[11px] mb-1">
+                <span class="text-slate-400">Space</span>
+                <span id="valReverb" class="font-mono text-slate-300">45%</span>
+              </div>
+              <input id="sldReverb" type="range" min="0" max="0.9" step="0.01" value="0.45" class="w-full slider-emerald" />
+            </div>
+            <div>
+              <div class="flex items-center justify-between text-[11px] mb-1">
+                <span class="text-slate-400">Lead (M)</span>
+                <span id="valLeadVol" class="font-mono text-sky-300">78%</span>
+              </div>
+              <input id="sldLeadVol" type="range" min="0" max="1.2" step="0.01" value="0.78" class="w-full" />
+            </div>
+            <div>
+              <div class="flex items-center justify-between text-[11px] mb-1">
+                <span class="text-slate-400">Counter (C)</span>
+                <span id="valCounterVol" class="font-mono text-fuchsia-300">68%</span>
+              </div>
+              <input id="sldCounterVol" type="range" min="0" max="1.2" step="0.01" value="0.68" class="w-full slider-fuchsia" />
+            </div>
+            <div class="col-span-2">
+              <div class="flex items-center justify-between text-[11px] mb-1">
+                <span class="text-slate-400">Warmth</span>
+                <span id="valWarmth" class="font-mono text-slate-300">62%</span>
+              </div>
+              <input id="sldWarmth" type="range" min="0.15" max="1.0" step="0.01" value="0.62" class="w-full slider-emerald" />
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-800/70">
+            <span class="text-[11px] text-slate-400">Chord Voices (incl. Bass)</span>
+            <div class="flex items-center gap-1">
+              <button data-vcount="3" class="vcount-btn px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-800/80 text-slate-300 border border-slate-700">3</button>
+              <button data-vcount="4" class="vcount-btn px-2 py-0.5 rounded-md text-[11px] font-mono bg-emerald-500/20 text-emerald-200 border border-emerald-400/50">4</button>
+              <button data-vcount="5" class="vcount-btn px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-800/80 text-slate-300 border border-slate-700">5</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Col 2: Musical Physics & Notation -->
+        <div class="bg-obsidian/70 rounded-xl p-3 border border-slate-800/80 flex flex-col gap-2.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Counterpoint &amp; Physics</span>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label for="selMelodyStyle" class="block text-[10.5px] text-slate-400 mb-1">Lead Motion</label>
+              <select id="selMelodyStyle" class="w-full bg-panel border border-slate-700/90 rounded-lg px-1.5 py-1 text-[11px] text-sky-300 focus:outline-none">
+                <option value="lyrical">Lyrical</option>
+                <option value="balanced" selected>Balanced</option>
+                <option value="leaps">Wide Leaps</option>
+              </select>
+            </div>
+            <div>
+              <label for="selCounterStyle" class="block text-[10.5px] text-slate-400 mb-1">Counter Style</label>
+              <select id="selCounterStyle" class="w-full bg-panel border border-slate-700/90 rounded-lg px-1.5 py-1 text-[11px] text-fuchsia-300 focus:outline-none">
+                <option value="echo" selected>Call &amp; Resp</option>
+                <option value="contrary">Contrary</option>
+                <option value="duet">Spectral Duet</option>
+              </select>
+            </div>
+            <div>
+              <label for="selDriftMode" class="block text-[10.5px] text-slate-400 mb-1">Gravity</label>
+              <select id="selDriftMode" class="w-full bg-panel border border-slate-700/90 rounded-lg px-1.5 py-1 text-[11px] text-emerald-300 focus:outline-none">
+                <option value="anchored" selected>Anchored</option>
+                <option value="free">Gentle Drift</option>
+                <option value="escher_up">Escher ↑</option>
+                <option value="escher_down">Escher ↓</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between text-[11px] mb-1">
+              <span class="text-slate-400">Home Gravity (Tonal Pull)</span>
+              <span id="valHomeGravity" class="font-mono text-amber-300">72%</span>
+            </div>
+            <input id="sldHomeGravity" type="range" min="0" max="1" step="0.02" value="0.72" class="w-full slider-amber" />
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-800/70">
+            <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+              <input id="chkShowNotes" type="checkbox" checked class="accent-sky-400 rounded" />
+              <span>Note Labels</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+              <input id="chkShow12TET" type="checkbox" checked class="accent-emerald-400 rounded" />
+              <span>12-TET Grid</span>
+            </label>
+            <button id="btnClearMemory" class="text-[10.5px] px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors">Clear Memory</button>
+          </div>
+        </div>
+
+        <!-- Col 3: Emergent Spectrum & Functional Grammar -->
+        <div class="bg-obsidian/70 rounded-xl p-3 border border-slate-800/80 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Active Spectrum &amp; Grammar</span>
+            <span id="lblPseudoOct" class="text-[10.5px] font-mono text-violet-300">Octave 2.00×</span>
+          </div>
+          <div class="h-14 w-full rounded-lg bg-panel/90 border border-slate-800/80 overflow-hidden">
+            <canvas id="spectrumCanvas"></canvas>
+          </div>
+          <div id="grammarList" class="grid grid-cols-5 gap-1 text-center"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. SONG TIMELINE CARD -->
+    <section class="bg-panel/90 border border-slate-800/90 rounded-2xl p-3 sm:p-3.5 shadow-xl shadow-black/35 flex flex-col gap-2.5">
+      <!-- Global Tuning World Selector -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 mr-1">Tuning World:</span>
+          <div id="worldBar" class="flex items-center gap-1 flex-wrap"></div>
+        </div>
+        <div class="flex items-center gap-2 text-[11px] font-mono">
+          <span id="lblPhraseNow" class="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-500/30 text-sky-200">A • Statement</span>
+          <span id="lblDriftCents" class="px-2 py-0.5 rounded-md bg-obsidian border border-slate-800 text-emerald-300">Drift +0¢</span>
+        </div>
+      </div>
+
+      <!-- 8 Bar Progression Strip -->
+      <div id="barStrip" class="grid grid-cols-4 sm:grid-cols-8 gap-1.5"></div>
+
+      <!-- Compact Selected Bar Editor -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-obsidian/75 border border-slate-800/80 text-[11px]">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span id="lblSelBar" class="font-mono font-semibold text-sky-300 mr-1">Bar 1:</span>
+          <span class="text-slate-400">Root</span>
+          <div id="rootSelector" class="flex items-center gap-1 flex-wrap"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-slate-400">Feel</span>
+          <div id="feelSelector" class="flex items-center gap-1"></div>
+          <button id="btnLoopBar" class="ml-1 px-2 py-0.5 rounded-lg bg-obsidian border border-slate-700 text-slate-300 hover:border-sky-400 hover:text-sky-200 transition-colors font-medium">
+            ↻ Loop Bar 1
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 Directly Grabbable Curve Pills + Guidance -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+          <span id="pillMelody" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/12 border border-sky-500/35 text-sky-200">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            <span>Melody</span>
+            <span id="valCurveMelody" class="font-semibold text-sky-100">A4</span>
+          </span>
+          <span id="pillTension" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/12 border border-rose-500/35 text-rose-200">
+            <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+            <span>Tension</span>
+            <span id="valCurveTension" class="font-semibold text-rose-100">0.20</span>
+          </span>
+          <span id="pillMorph" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-violet-500/12 border border-violet-500/35 text-violet-200">
+            <span class="w-2 h-2 rounded-full bg-violet-400"></span>
+            <span>Morph α</span>
+            <span id="valCurveMorph" class="font-semibold text-violet-100">1.00</span>
+          </span>
+          <span id="pillVar" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/12 border border-amber-500/35 text-amber-200">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span>Variation</span>
+            <span id="valCurveVar" class="font-semibold text-amber-100">0.35</span>
+          </span>
+        </div>
+        <span class="text-[11px] text-slate-400 hidden md:inline">Grab &amp; drag any curve directly • Left staff shows Lead/Counter pitch • Drag top rail to scrub</span>
+      </div>
+
+      <!-- Interactive Timeline Canvas with Left Classical Pitch Staff -->
+      <div class="relative w-full h-[215px] sm:h-[235px] rounded-xl bg-obsidian border border-slate-800/90 overflow-hidden">
+        <canvas id="timelineCanvas"></canvas>
+      </div>
+    </section>
+
+    <!-- 4. LIVE HARMONIC FIELD CARD -->
+    <section class="bg-panel/90 border border-slate-800/90 rounded-2xl p-3 sm:p-3.5 shadow-xl shadow-black/35 flex flex-col gap-2.5">
+      <!-- Field Header & Quick Voice Toggles -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 class="text-xs sm:text-sm font-bold text-white tracking-tight">Harmonic Potential Field</h2>
+          <span id="lblLiveDissonance" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">Consonant • 0.14</span>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="btnToggleLead" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/50 text-sky-200 transition-all active:scale-95">
+            ♪ Lead ON
+          </button>
+          <button id="btnToggleCounter" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-fuchsia-500/20 border border-fuchsia-400/50 text-fuchsia-200 transition-all active:scale-95">
+            ♫ Counter ON
+          </button>
+          <button id="btnToggleGroove" class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 transition-all active:scale-95">
+            ◉ Pulse ON
+          </button>
+          <button id="btnToggleNotes" class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 transition-all active:scale-95" title="Toggle nearest classical note + cents labels">
+            ♩ Notes ON
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Field Row: Left Live Classical Score Strip + Right Harmonic Field Canvas -->
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <aside id="liveScorePanel" class="sm:w-[148px] shrink-0 bg-obsidian/90 border border-slate-800/90 rounded-xl p-2.5 flex flex-col justify-between gap-2">
+          <div>
+            <div class="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-800/80">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Live Score</span>
+              <span class="text-[9.5px] font-mono text-slate-500">12-TET Δ¢</span>
+            </div>
+            <div id="liveScoreList" class="grid grid-cols-3 sm:grid-cols-1 gap-1.5"></div>
+          </div>
+          <div class="hidden sm:block pt-1.5 border-t border-slate-800/80 text-[9.5px] text-slate-500 leading-snug">
+            <span class="text-emerald-300 font-mono">±10¢</span> ≈ pure 12-TET<br />
+            <span class="text-amber-300 font-mono">&gt;10¢</span> microtonal
+          </div>
+        </aside>
+
+        <!-- Interactive Plomp-Levelt Field Canvas -->
+        <div class="relative flex-1 h-[290px] sm:h-[320px] rounded-xl bg-obsidian border border-slate-800/90 overflow-hidden">
+          <canvas id="fieldCanvas"></canvas>
+
+          <div class="pointer-events-none absolute top-2 right-2.5 flex flex-col items-end text-[9.5px] font-mono text-slate-500">
+            <span class="text-rose-400/75">▲ High Roughness (Tension)</span>
+          </div>
+
+          <div class="pointer-events-none absolute bottom-2 left-2 right-2 flex items-center justify-between gap-2 text-[10px] sm:text-[11px] text-slate-400">
+            <div class="bg-obsidian/80 backdrop-blur-sm px-2.5 py-1 rounded-lg border border-slate-800/80">
+              <span class="text-emerald-300 font-medium">B</span> Bass •
+              <span class="text-violet-300 font-medium">2-4</span> Chords •
+              <span class="text-sky-300 font-medium">◆ M</span> Lead •
+              <span class="text-fuchsia-300 font-medium">⬡ C</span> Counter •
+              <span class="text-amber-300 font-medium">Double-click</span> pin
+            </div>
+            <div id="hoverReadout" class="hidden sm:block bg-obsidian/80 backdrop-blur-sm px-2.5 py-1 rounded-lg border border-slate-800/80 font-mono text-slate-200">
+              Hover field to inspect Hz &amp; Note
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Clickable Emergent Scale Valleys Strip -->
+      <div class="flex items-center gap-2 overflow-x-auto thin-scroll pb-0.5">
+        <span class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 shrink-0">Emergent Valleys:</span>
+        <div id="valleyChips" class="flex items-center gap-1.5"></div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- GUIDE MODAL -->
+  <div id="guideModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-panel border border-slate-700/90 rounded-2xl max-w-2xl w-full p-5 shadow-2xl flex flex-col gap-3.5 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">How Aether Field Works (Zero Fixed Scales)</h3>
+        <button id="btnCloseGuide" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">Close</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs leading-relaxed">
+        <div class="bg-obsidian/80 rounded-xl p-3.5 border border-slate-800">
+          <div class="text-emerald-300 font-semibold mb-1">1. Timbre Creates Its Own Scale</div>
+          <p class="text-slate-400">
+            Instead of a 12-note piano grid, every voice is synthesized from exact overtones of the chosen <strong class="text-slate-200">Tuning World</strong>. The Plomp-Levelt curve measures real ear roughness in real time — valleys become emergent consonances, and <strong class="text-slate-200">Morph α</strong> bends the entire tuning physics live.
+          </p>
+        </div>
+        <div class="bg-obsidian/80 rounded-xl p-3.5 border border-slate-800">
+          <div class="text-violet-300 font-semibold mb-1">2. Functional Harmony Without 12-TET</div>
+          <p class="text-slate-400">
+            Combining low roughness with overtone alignment, the engine automatically discovers each world's <strong class="text-slate-200">Home, Mediant, Subdominant, Dominant &amp; Color</strong> roots. Click any bar <strong class="text-slate-200">B1–B8</strong> to sculpt your chord progression.
+          </p>
+        </div>
+        <div class="bg-obsidian/80 rounded-xl p-3.5 border border-slate-800">
+          <div class="text-sky-300 font-semibold mb-1">3. Dual-Voice A–A'–B–A'' Counterpoint</div>
+          <p class="text-slate-400">
+            <strong class="text-sky-300">Lead (◆ M)</strong> sings a 2-bar motif with real rests (<strong class="text-slate-200">A → A' → B → A''</strong>), while <strong class="text-fuchsia-300">Counter (⬡ C)</strong> answers in the gaps, weaves contrary motion, or locks into a spectral duet. Grab any curve directly to reshape the piece!
+          </p>
+        </div>
+        <div class="bg-obsidian/80 rounded-xl p-3.5 border border-slate-800">
+          <div class="text-amber-300 font-semibold mb-1">4. Classical Notation &amp; Microtonal Cents</div>
+          <p class="text-slate-400">
+            The left staff on the Timeline, the <strong class="text-slate-200">Live Score</strong> panel, and every voice label show the nearest 12-TET note plus exact cents deviation (e.g. <strong class="text-amber-200 font-mono">E4 −14¢</strong>). Watch how <strong class="text-slate-200">Golden φⁿ</strong> and <strong class="text-slate-200">Gamelan</strong> live cleanly between piano keys!
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="pointer-events-none fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-panel/95 border border-sky-400/40 text-xs font-medium text-sky-100 shadow-2xl opacity-0 translate-y-2 transition-all duration-200"></div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

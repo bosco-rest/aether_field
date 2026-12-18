@@ -1,0 +1,12 @@
+{
+  "name": "aether-field",
+  "version": "1.0.0",
+  "description": "Zero-dependency, browser-based generative music engine and interactive scaleless counterpoint synthesizer.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "python3 -m http.server 8080",
+    "test": "node --test tests/*.test.js"
+  },
+  "license": "MIT"
+}
