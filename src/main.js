@@ -4,16 +4,18 @@ import {
   applyMelodicNoteState,
   buildSongCounterPlan,
   generateMotifSeeds,
+  getBarBassLog,
   initVoices,
+  resolveMidBarSuspension,
   solveChordTransition,
   solveCounterNote,
   solveMelodyNote
 } from './composer.js';
 import {
   BARS,
-  EIGHTHS_PER_BAR,
   PHRASE_NAMES,
-  TOTAL_EIGHTHS,
+  SIXTEENTHS_PER_BAR,
+  TOTAL_SIXTEENTHS,
   TUNING_WORLDS,
   clamp,
   freqToNoteInfo,
@@ -28,6 +30,13 @@ import {
   recomputeFieldCurve
 } from './psychoacoustics.js';
 import { createRenderer } from './renderer.js';
+import {
+  getBassActionForStep,
+  getCompingVoicesForStep,
+  getGrooveHitsForStep,
+  getWorldGrooveProfile,
+  swingOffsetSec
+} from './rhythm.js';
 import { state } from './state.js';
 import { createUI, getDomRefs } from './ui.js';
 
@@ -36,6 +45,37 @@ const renderer = createRenderer(dom, state);
 
 let ui;
 const audioEngine = new SpectralAudioEngine(state, (msg) => ui.showToast(msg));
+
+// Lookahead Web Audio Sequencer state
+const LOOKAHEAD_SEC = 0.10;
+const SCHEDULER_INTERVAL_MS = 25;
+let schedulerTimer = null;
+let nextStepIdx = 0;
+let nextStepTime = 0;
+
+function sixteenthDurationSec() {
+  return (60 / state.bpm) * 0.25;
+}
+
+function resetSchedulerAtPlayhead() {
+  const slot = Math.min(TOTAL_SIXTEENTHS - 1, Math.max(0, Math.floor(state.playhead * TOTAL_SIXTEENTHS)));
+  nextStepIdx = slot;
+  if (audioEngine.ctx) {
+    nextStepTime = audioEngine.ctx.currentTime + 0.02;
+  }
+}
+
+function advanceStepIndex(idx) {
+  let next = idx + 1;
+  if (state.loopBarIdx >= 0) {
+    const start = state.loopBarIdx * SIXTEENTHS_PER_BAR;
+    const end = start + SIXTEENTHS_PER_BAR;
+    if (next >= end || next < start) next = start;
+  } else if (next >= TOTAL_SIXTEENTHS) {
+    next = 0;
+  }
+  return next;
+}
 
 function updateActiveSpectrum(recomputeGrammar = false) {
   computeActiveSpectrum(state);
@@ -52,28 +92,46 @@ function updateActiveSpectrum(recomputeGrammar = false) {
   }
 }
 
-function runChordTransition(barIdx) {
+function runChordTransition(barIdx, when = null) {
   const triggered = solveChordTransition(barIdx, state);
   if (state.audioRunning) {
     for (const t of triggered) {
-      audioEngine.triggerChordVoice(t.voiceIdx, t.freqHz, t.feel, t.velocity);
+      audioEngine.triggerChordVoice(t.voiceIdx, t.freqHz, t.feel, t.velocity, when, t.staccato);
     }
   }
   ui.updateLiveScoreUI();
 }
 
-function triggerLeadNote(xLog, durEighths, accent, recordLeap = true) {
-  const durSec = applyMelodicNoteState(state.lead, xLog, durEighths, state.bpm, 0.14, 0.90, recordLeap);
+function triggerLeadNote(xLog, durSixteenths, accent, recordLeap = true, when = null, staccato = false) {
+  const durSec = applyMelodicNoteState(
+    state.lead,
+    xLog,
+    durSixteenths,
+    state.bpm,
+    0.09,
+    0.92,
+    recordLeap,
+    staccato
+  );
   if (state.audioRunning && state.lead.enabled) {
-    audioEngine.triggerLeadNote(Math.pow(2, xLog), durSec, accent);
+    audioEngine.triggerLeadNote(Math.pow(2, xLog), durSec, accent, when, staccato);
   }
   ui.updateLiveScoreUI();
 }
 
-function triggerCounterNote(xLog, durEighths, accent, recordLeap = true) {
-  const durSec = applyMelodicNoteState(state.counter, xLog, durEighths, state.bpm, 0.16, 0.92, recordLeap);
+function triggerCounterNote(xLog, durSixteenths, accent, recordLeap = true, when = null, staccato = false) {
+  const durSec = applyMelodicNoteState(
+    state.counter,
+    xLog,
+    durSixteenths,
+    state.bpm,
+    0.10,
+    0.92,
+    recordLeap,
+    staccato
+  );
   if (state.audioRunning && state.counter.enabled) {
-    audioEngine.triggerCounterNote(Math.pow(2, xLog), durSec, accent);
+    audioEngine.triggerCounterNote(Math.pow(2, xLog), durSec, accent, when, staccato);
   }
   ui.updateLiveScoreUI();
 }
@@ -101,12 +159,26 @@ function syncParamsFromPlayhead() {
   }
 }
 
+function syncRhythmControlsUI() {
+  dom.sldSwing.value = state.swing;
+  dom.valSwing.textContent = `${Math.round(state.swing * 100)}%`;
+  dom.sldDelay.value = state.delayMix;
+  dom.valDelay.textContent = `${Math.round(state.delayMix * 100)}%`;
+  dom.sldRhythm.value = state.rhythmComplexity;
+  dom.valRhythm.textContent = `${Math.round(state.rhythmComplexity * 100)}%`;
+}
+
 function setGlobalTuningWorld(idx, notify = true) {
   state.worldIdx = idx;
-  for (let s = 0; s < TOTAL_EIGHTHS; s++) {
+  const groove = getWorldGrooveProfile(idx);
+  state.swing = groove.defaultSwing;
+  syncRhythmControlsUI();
+  for (let s = 0; s < TOTAL_SIXTEENTHS; s++) {
     if (state.songMelodyPlan[s]) delete state.songMelodyPlan[s].playedNorm;
     if (state.songCounterPlan[s]) delete state.songCounterPlan[s].playedNorm;
   }
+  state.motifIntervalsA = [];
+  state.leadHistory = [];
   ui.renderWorldBar();
   updateActiveSpectrum(true);
   runChordTransition(Math.min(BARS - 1, Math.floor(state.playhead * BARS)));
@@ -122,10 +194,14 @@ function loadBlueprint(idx, notify = false) {
   state.driftOffsetOct = 0;
   state.counter.style = bp.counterStyle;
   state.lead.style = bp.melodyStyle;
+  state.swing = bp.swing ?? getWorldGrooveProfile(bp.worldIdx).defaultSwing;
+  state.delayMix = bp.delayMix ?? 0.28;
+  state.rhythmComplexity = bp.rhythmComplexity ?? 0.65;
 
   dom.valBpm.textContent = `${state.bpm} BPM`;
   dom.selCounterStyle.value = state.counter.style;
   dom.selMelodyStyle.value = state.lead.style;
+  syncRhythmControlsUI();
 
   for (let b = 0; b < BARS; b++) {
     state.bars[b] = { root: bp.roots[b], feel: bp.feels[b] };
@@ -136,16 +212,23 @@ function loadBlueprint(idx, notify = false) {
   state.curves.variation = makeCurveFromAnchors(bp.variation);
 
   state.playhead = 0;
-  state.lastEighthIdx = -1;
+  state.lastSixteenthIdx = -1;
   state.lastBarIdx = -1;
   state.loopBarIdx = -1;
   state.memoryHills = [];
+  state.motifIntervalsA = [];
+  state.leadHistory = [];
+  resetSchedulerAtPlayhead();
 
   ui.renderWorldBar();
   syncParamsFromPlayhead();
   updateActiveSpectrum(true);
   initVoices(state.voiceCount, state);
-  if (state.audioRunning) audioEngine.rebuildVoiceNodes();
+  if (state.audioRunning) {
+    audioEngine.rebuildVoiceNodes();
+    audioEngine.syncMix();
+    audioEngine.syncDelayTime();
+  }
   generateMotifSeeds(state);
   runChordTransition(0);
   ui.renderBarStrip();
@@ -200,18 +283,211 @@ function mutateCurrentSong() {
   ui.showToast(`Mutated inside ${TUNING_WORLDS[state.worldIdx].name}`);
 }
 
+/**
+ * Schedules all musical events for a single 16th-note slot (0..127) at sample-accurate `when`.
+ */
+function scheduleSixteenthSlot(slotIdx, when) {
+  const barIdx = Math.floor(slotIdx / SIXTEENTHS_PER_BAR);
+  const stepInBar = slotIdx % SIXTEENTHS_PER_BAR;
+  const normPos = (slotIdx + 0.5) / TOTAL_SIXTEENTHS;
+  const phraseIdx = Math.floor(barIdx / 2);
+  const bar = state.bars[barIdx];
+
+  state.lastSixteenthIdx = slotIdx;
+  dom.lblPhraseNow.textContent = PHRASE_NAMES[phraseIdx];
+
+  // 1. Bar boundary -> Solve new chord voicing & Bass root
+  if (stepInBar === 0 || barIdx !== state.lastBarIdx) {
+    state.lastBarIdx = barIdx;
+    runChordTransition(barIdx, when);
+    ui.renderBarStrip();
+  } else {
+    // 1b. Mid-bar harmonic suspension resolution on beat 3 (step 8)
+    if (stepInBar === 8) {
+      const resolved = resolveMidBarSuspension(barIdx, state);
+      if (resolved && state.audioRunning) {
+        audioEngine.triggerChordVoice(
+          resolved.voiceIdx,
+          resolved.freqHz,
+          resolved.feel,
+          resolved.velocity,
+          when,
+          false
+        );
+      }
+    }
+
+    // 1c. Rhythmic Bassline ostinato & next-bar root anticipation
+    const bassAction = getBassActionForStep(
+      barIdx,
+      stepInBar,
+      state.worldIdx,
+      bar.feel,
+      state.rhythmComplexity
+    );
+    if (bassAction && state.voices[0] && !state.voices[0].pinned && state.draggingVoiceIdx !== 0) {
+      const octLog = Math.log2(Math.max(1.38, state.pseudoOctaveRatio));
+      let bassTargetLog = state.currentRootLog;
+      if (bassAction.kind === 'octave') {
+        bassTargetLog = Math.min(Math.log2(340), state.currentRootLog + octLog * 0.5);
+      } else if (bassAction.kind === 'anticipation') {
+        const nextBarIdx = state.loopBarIdx >= 0 ? state.loopBarIdx : (barIdx + 1) % BARS;
+        bassTargetLog = getBarBassLog(nextBarIdx, state);
+      }
+      state.voices[0].pulseEnv = 0.72;
+      if (state.audioRunning) {
+        audioEngine.triggerChordVoice(
+          0,
+          Math.pow(2, bassTargetLog),
+          bar.feel,
+          bassAction.velocity,
+          when,
+          bassAction.staccato
+        );
+      }
+    }
+
+    // 1d. Euclidean interlocking chord comping / Gamelan kotekan
+    const compHits = getCompingVoicesForStep(
+      barIdx,
+      stepInBar,
+      state.voices.length,
+      state.worldIdx,
+      bar.feel,
+      state.rhythmComplexity
+    );
+    for (const hit of compHits) {
+      const v = state.voices[hit.voiceIdx];
+      if (v) {
+        v.pulseEnv = Math.max(v.pulseEnv, 0.65);
+        if (state.audioRunning) {
+          audioEngine.triggerChordVoice(
+            hit.voiceIdx,
+            Math.pow(2, v.x),
+            bar.feel,
+            hit.velocity,
+            when,
+            hit.staccato
+          );
+        }
+      }
+    }
+  }
+
+  // 2. World-specific Euclidean percussion & turnaround fills
+  if (state.grooveEnabled && state.audioRunning) {
+    const hits = getGrooveHitsForStep(
+      barIdx,
+      stepInBar,
+      state.worldIdx,
+      state.targetTension,
+      state.rhythmComplexity
+    );
+    for (const h of hits) {
+      audioEngine.triggerGrooveHit(h.type, h.velocity, when);
+    }
+  }
+
+  // 3. Lead Melody (M)
+  if (state.lead.enabled && state.draggingVoiceIdx !== -2) {
+    const noteSpec = state.songMelodyPlan[slotIdx];
+    if (noteSpec) {
+      const prevLeadX = state.lead.x;
+      const chosenLog = solveMelodyNote(noteSpec, normPos, state);
+      noteSpec.playedNorm = leadLogToNorm(chosenLog);
+      noteSpec.playedHz = Math.pow(2, chosenLog);
+
+      // Record Phrase A's actual pitch intervals for true motivic development in A', B, A''
+      if (noteSpec.phrase === 0 && noteSpec.motifIdx >= 0) {
+        state.motifIntervalsA[noteSpec.motifIdx] = noteSpec.motifIdx === 0 ? 0 : chosenLog - prevLeadX;
+      }
+      state.leadHistory.push({ slot: slotIdx, xLog: chosenLog, deltaLog: chosenLog - prevLeadX });
+      if (state.leadHistory.length > 24) state.leadHistory.shift();
+
+      triggerLeadNote(chosenLog, noteSpec.dur, noteSpec.accent, true, when, noteSpec.staccato);
+    } else if (
+      state.variationStrength > 0.65 &&
+      stepInBar === 15 &&
+      Math.random() < 0.35 * state.rhythmComplexity
+    ) {
+      // Spontaneous 16th-note pickup leading into the next bar
+      const pickupLog = solveMelodyNote(
+        {
+          slot: 15,
+          dur: 1,
+          accent: 0.62,
+          step: 1,
+          staccato: true,
+          metricWeight: 0.26,
+          isCadence: false,
+          isQuestion: false
+        },
+        normPos,
+        state
+      );
+      triggerLeadNote(pickupLog, 1, 0.58, true, when, true);
+    }
+  }
+
+  // 4. Counter-Melody (C)
+  if (state.counter.enabled && state.draggingVoiceIdx !== -3) {
+    const cSpec = state.songCounterPlan[slotIdx];
+    if (cSpec) {
+      const chosenCounterLog = solveCounterNote(cSpec, normPos, state);
+      cSpec.playedNorm = leadLogToNorm(chosenCounterLog);
+      cSpec.playedHz = Math.pow(2, chosenCounterLog);
+      triggerCounterNote(chosenCounterLog, cSpec.dur, cSpec.accent, true, when, cSpec.staccato);
+    }
+  }
+}
+
+function runLookaheadScheduler() {
+  if (!state.playing || !audioEngine.ctx) return;
+  const now = audioEngine.ctx.currentTime;
+  const stepSec = sixteenthDurationSec();
+
+  // Guard against background-tab catch-up bursts
+  if (nextStepTime < now - 0.15) {
+    nextStepTime = now + 0.01;
+  }
+
+  while (nextStepTime < now + LOOKAHEAD_SEC) {
+    const stepInBar = nextStepIdx % SIXTEENTHS_PER_BAR;
+    const swungTime = nextStepTime + swingOffsetSec(stepInBar, stepSec, state.swing);
+    scheduleSixteenthSlot(nextStepIdx, swungTime);
+    nextStepIdx = advanceStepIndex(nextStepIdx);
+    nextStepTime += stepSec;
+  }
+}
+
+function startScheduler() {
+  stopScheduler();
+  resetSchedulerAtPlayhead();
+  runLookaheadScheduler();
+  schedulerTimer = setInterval(runLookaheadScheduler, SCHEDULER_INTERVAL_MS);
+}
+
+function stopScheduler() {
+  if (schedulerTimer !== null) {
+    clearInterval(schedulerTimer);
+    schedulerTimer = null;
+  }
+}
+
 async function togglePlay() {
   if (!state.playing) {
     const ok = await audioEngine.start();
     if (!ok) return;
     state.playing = true;
-    state.lastEighthIdx = -1;
+    state.lastSixteenthIdx = -1;
     dom.playIcon.textContent = '■';
     dom.playLabel.textContent = 'Stop';
     dom.btnPlay.className =
       'flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 text-white font-bold text-xs shadow-lg shadow-rose-500/25 hover:brightness-110 active:scale-95 transition-all';
+    startScheduler();
   } else {
     state.playing = false;
+    stopScheduler();
     audioEngine.stopAllSound();
     state.lead.sounding = false;
     state.counter.sounding = false;
@@ -224,69 +500,9 @@ async function togglePlay() {
 }
 
 function setBpm(nextBpm) {
-  state.bpm = clamp(nextBpm, 56, 144);
+  state.bpm = clamp(nextBpm, 56, 148);
   dom.valBpm.textContent = `${state.bpm} BPM`;
-}
-
-function onEighthSlot(slotIdx) {
-  const barIdx = Math.floor(slotIdx / EIGHTHS_PER_BAR);
-  const inBar = slotIdx % EIGHTHS_PER_BAR;
-  const normPos = (slotIdx + 0.5) / TOTAL_EIGHTHS;
-  const phraseIdx = Math.floor(barIdx / 2);
-
-  dom.lblPhraseNow.textContent = PHRASE_NAMES[phraseIdx];
-
-  // 1. Bar boundary -> Change Chord & Bass together
-  if (inBar === 0 || barIdx !== state.lastBarIdx) {
-    state.lastBarIdx = barIdx;
-    runChordTransition(barIdx);
-    ui.renderBarStrip();
-  } else if (inBar === 4 && state.bars[barIdx].feel === 'harp') {
-    const vIdx = 1 + (barIdx % Math.max(1, state.voices.length - 1));
-    if (state.voices[vIdx]) {
-      state.voices[vIdx].pulseEnv = 0.7;
-      if (state.audioRunning) {
-        audioEngine.triggerChordVoice(vIdx, Math.pow(2, state.voices[vIdx].x), 'harp', 0.55);
-      }
-    }
-  }
-
-  // 2. Subtle organic frame-drum pulse
-  if (state.grooveEnabled && state.audioRunning) {
-    if (inBar === 0) audioEngine.triggerGrooveHit('low', 0.72);
-    else if (inBar === 4) audioEngine.triggerGrooveHit('mid', 0.48);
-    else if (inBar === 2 || inBar === 6) audioEngine.triggerGrooveHit('tick', 0.25);
-    else if (inBar === 7 && barIdx % 2 === 1) audioEngine.triggerGrooveHit('mid', 0.30);
-  }
-
-  // 3. Lead Melody (M)
-  if (state.lead.enabled && state.draggingVoiceIdx !== -2) {
-    const noteSpec = state.songMelodyPlan[slotIdx];
-    if (noteSpec) {
-      const chosenLog = solveMelodyNote(noteSpec, normPos, state);
-      noteSpec.playedNorm = leadLogToNorm(chosenLog);
-      noteSpec.playedHz = Math.pow(2, chosenLog);
-      triggerLeadNote(chosenLog, noteSpec.dur, noteSpec.accent, true);
-    } else if (state.variationStrength > 0.75 && inBar === 7 && Math.random() < 0.30) {
-      const pickupLog = solveMelodyNote(
-        { slot: 7, dur: 1, accent: 0.60, step: 1, isCadence: false, isQuestion: false },
-        normPos,
-        state
-      );
-      triggerLeadNote(pickupLog, 1, 0.56, true);
-    }
-  }
-
-  // 4. Counter-Melody (C)
-  if (state.counter.enabled && state.draggingVoiceIdx !== -3) {
-    const cSpec = state.songCounterPlan[slotIdx];
-    if (cSpec) {
-      const chosenCounterLog = solveCounterNote(cSpec, normPos, state);
-      cSpec.playedNorm = leadLogToNorm(chosenCounterLog);
-      cSpec.playedHz = Math.pow(2, chosenCounterLog);
-      triggerCounterNote(chosenCounterLog, cSpec.dur, cSpec.accent, true);
-    }
-  }
+  audioEngine.syncDelayTime();
 }
 
 ui = createUI(dom, state, {
@@ -294,7 +510,8 @@ ui = createUI(dom, state, {
   onSelectBar: (b) => {
     state.selectedBar = b;
     state.playhead = b / BARS;
-    state.lastEighthIdx = -1;
+    state.lastSixteenthIdx = -1;
+    resetSchedulerAtPlayhead();
     syncParamsFromPlayhead();
     runChordTransition(b);
     ui.renderBarStrip();
@@ -314,7 +531,7 @@ ui = createUI(dom, state, {
   },
   onAuditionValley: async (targetLog) => {
     if (!state.audioRunning) await audioEngine.start();
-    triggerLeadNote(targetLog, 3, 0.9, true);
+    triggerLeadNote(targetLog, 4, 0.9, true);
   }
 });
 
@@ -345,7 +562,8 @@ function bindControls() {
     state.loopBarIdx = state.loopBarIdx === state.selectedBar ? -1 : state.selectedBar;
     if (state.loopBarIdx !== -1) {
       state.playhead = state.loopBarIdx / BARS;
-      state.lastEighthIdx = -1;
+      state.lastSixteenthIdx = -1;
+      resetSchedulerAtPlayhead();
     }
     ui.renderBarStrip();
     ui.renderBarEditor();
@@ -425,6 +643,19 @@ function bindControls() {
     dom.valWarmth.textContent = `${Math.round(state.warmth * 100)}%`;
     audioEngine.syncMix();
   });
+  dom.sldDelay.addEventListener('input', (e) => {
+    state.delayMix = parseFloat(e.target.value);
+    dom.valDelay.textContent = `${Math.round(state.delayMix * 100)}%`;
+    audioEngine.syncMix();
+  });
+  dom.sldSwing.addEventListener('input', (e) => {
+    state.swing = parseFloat(e.target.value);
+    dom.valSwing.textContent = `${Math.round(state.swing * 100)}%`;
+  });
+  dom.sldRhythm.addEventListener('input', (e) => {
+    state.rhythmComplexity = parseFloat(e.target.value);
+    dom.valRhythm.textContent = `${Math.round(state.rhythmComplexity * 100)}%`;
+  });
   dom.sldHomeGravity.addEventListener('input', (e) => {
     state.homeGravity = parseFloat(e.target.value);
     dom.valHomeGravity.textContent = `${Math.round(state.homeGravity * 100)}%`;
@@ -436,7 +667,12 @@ function bindControls() {
   dom.selCounterStyle.addEventListener('change', (e) => {
     state.counter.style = e.target.value;
     buildSongCounterPlan(state);
-    const labels = { echo: 'Call & Response', contrary: 'Contrary Motion', duet: 'Spectral Duet' };
+    const labels = {
+      echo: 'Call & Response',
+      contrary: 'Contrary Motion',
+      duet: 'Spectral Duet',
+      canon: 'Imitative Canon'
+    };
     ui.showToast(`Counter style: ${labels[state.counter.style]}`);
   });
   dom.selDriftMode.addEventListener('change', (e) => {
@@ -476,27 +712,22 @@ function tick(ts) {
   const dt = Math.min(0.05, (ts - lastTs) / 1000);
   lastTs = ts;
 
+  // Smooth visual playhead synced to the lookahead audio clock
   if (state.playing) {
-    const songDurationSec = (60 / state.bpm) * 4 * BARS;
-    state.playhead += dt / songDurationSec;
-
-    if (state.loopBarIdx >= 0) {
-      const bStart = state.loopBarIdx / BARS;
-      const bEnd = (state.loopBarIdx + 1) / BARS;
-      if (state.playhead >= bEnd || state.playhead < bStart) {
-        state.playhead = bStart + ((state.playhead - bStart + 1) % (1 / BARS));
-      }
-    } else if (state.playhead >= 1) {
-      state.playhead -= 1;
+    if (audioEngine.ctx) {
+      const stepSec = sixteenthDurationSec();
+      const fracIntoPrevStep = clamp(
+        1 - (nextStepTime - audioEngine.ctx.currentTime) / stepSec,
+        0,
+        1
+      );
+      const curSlot = state.lastSixteenthIdx >= 0 ? state.lastSixteenthIdx : 0;
+      state.playhead = clamp((curSlot + fracIntoPrevStep) / TOTAL_SIXTEENTHS, 0, 0.9999);
+    } else {
+      const songDurationSec = (60 / state.bpm) * 4 * BARS;
+      state.playhead = (state.playhead + dt / songDurationSec) % 1;
     }
-
     syncParamsFromPlayhead();
-
-    const eighthIdx = Math.min(TOTAL_EIGHTHS - 1, Math.floor(state.playhead * TOTAL_EIGHTHS));
-    if (eighthIdx !== state.lastEighthIdx) {
-      state.lastEighthIdx = eighthIdx;
-      onEighthSlot(eighthIdx);
-    }
   }
 
   // Smooth voice glide & envelope decay
@@ -562,8 +793,14 @@ bindInteractions({
   ui,
   actions: {
     syncParamsFromPlayhead,
-    triggerLeadNote,
-    triggerCounterNote,
+    onScrubPlayhead: () => {
+      resetSchedulerAtPlayhead();
+      syncParamsFromPlayhead();
+    },
+    triggerLeadNote: (xLog, dur, accent, recordLeap) =>
+      triggerLeadNote(xLog, dur * 2, accent, recordLeap),
+    triggerCounterNote: (xLog, dur, accent, recordLeap) =>
+      triggerCounterNote(xLog, dur * 2, accent, recordLeap),
     togglePlay
   }
 });

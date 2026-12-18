@@ -5,6 +5,7 @@ import {
   buildSongCounterPlan,
   generateMotifSeeds,
   initVoices,
+  resolveMidBarSuspension,
   solveChordTransition,
   solveCounterNote,
   solveMelodyNote
@@ -14,7 +15,7 @@ import {
   COUNTER_MIN_LOG,
   LEAD_MAX_LOG,
   LEAD_MIN_LOG,
-  TOTAL_EIGHTHS
+  TOTAL_SIXTEENTHS
 } from '../src/constants.js';
 import { makeCurveFromAnchors } from '../src/curves.js';
 import {
@@ -36,22 +37,23 @@ function makeDeterministicState() {
   return state;
 }
 
-test('generateMotifSeeds builds 8-bar A-A\'-B-A\'\' plan with final cadence', () => {
+test("generateMotifSeeds builds 8-bar (128-sixteenth) A-A'-B-A'' plan with final cadence", () => {
   const state = makeDeterministicState();
   generateMotifSeeds(state, () => 0);
 
-  assert.equal(state.songMelodyPlan.length, TOTAL_EIGHTHS);
+  assert.equal(state.songMelodyPlan.length, TOTAL_SIXTEENTHS);
   const notes = state.songMelodyPlan.filter(Boolean);
-  assert.ok(notes.length >= 16);
+  assert.ok(notes.length >= 24);
   assert.ok(notes.some((n) => n.phrase === 1 && n.isQuestion));
   assert.ok(notes.some((n) => n.phrase === 3 && n.isCadence));
+  assert.ok(notes.every((n) => typeof n.metricWeight === 'number'));
 });
 
-test('buildSongCounterPlan supports echo, contrary, and duet styles', () => {
+test('buildSongCounterPlan supports echo, contrary, duet, and canon styles', () => {
   const state = makeDeterministicState();
   generateMotifSeeds(state, () => 0);
 
-  for (const style of ['echo', 'contrary', 'duet']) {
+  for (const style of ['echo', 'contrary', 'duet', 'canon']) {
     state.counter.style = style;
     buildSongCounterPlan(state);
     const counterNotes = state.songCounterPlan.filter(Boolean);
@@ -75,8 +77,19 @@ test('solveChordTransition is deterministic when variationStrength is 0', () => 
     t1.map((t) => t.freqHz),
     t2.map((t) => t.freqHz)
   );
-  // Bass stays in warm lower register (98 Hz – 215 Hz)
   assert.ok(t1[0].freqHz >= 97.9 && t1[0].freqHz <= 215.1);
+});
+
+test('high-tension non-home bar creates a mid-bar suspension that resolves on beat 3', () => {
+  const state = makeDeterministicState();
+  state.bars[1].root = 'dominant';
+  state.targetTension = 0.55;
+  solveChordTransition(1, state, () => 0.5);
+
+  assert.ok(state.pendingSuspension !== null);
+  const resolved = resolveMidBarSuspension(1, state);
+  assert.ok(resolved !== null);
+  assert.equal(state.pendingSuspension, null);
 });
 
 test('solveMelodyNote and solveCounterNote stay within their registers', () => {
@@ -84,7 +97,7 @@ test('solveMelodyNote and solveCounterNote stay within their registers', () => {
   solveChordTransition(0, state, () => 0.5);
 
   const leadX = solveMelodyNote(
-    { slot: 0, dur: 2, accent: 0.9, step: 1, isCadence: false, isQuestion: false },
+    { slot: 0, dur: 2, accent: 0.9, step: 1, metricWeight: 1.0, isCadence: false, isQuestion: false },
     0.25,
     state,
     () => 0.5
@@ -93,7 +106,7 @@ test('solveMelodyNote and solveCounterNote stay within their registers', () => {
 
   state.lead.x = leadX;
   const counterX = solveCounterNote(
-    { slot: 2, dur: 2, accent: 0.8, step: -1, isCadence: false, isQuestion: false },
+    { slot: 2, dur: 2, accent: 0.8, step: -1, metricWeight: 0.38, isCadence: false, isQuestion: false },
     0.25,
     state,
     () => 0.5

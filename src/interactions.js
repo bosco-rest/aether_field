@@ -6,7 +6,7 @@ import {
   MIN_LOG,
   TIMELINE_LEFT_GUTTER,
   TIMELINE_TOP_RAIL,
-  TOTAL_EIGHTHS,
+  TOTAL_SIXTEENTHS,
   clamp,
   freqToNoteInfo
 } from './constants.js';
@@ -48,8 +48,8 @@ export function bindInteractions({ dom, state, audioEngine, ui, actions }) {
 
     if (state.draggingCurve === 'scrub') {
       state.playhead = normX;
-      state.lastEighthIdx = -1;
-      actions.syncParamsFromPlayhead();
+      state.lastSixteenthIdx = -1;
+      actions.onScrubPlayhead(normX);
       return;
     }
 
@@ -79,7 +79,7 @@ export function bindInteractions({ dom, state, audioEngine, ui, actions }) {
     state.lastTimelinePtIdx = idx;
 
     if (key === 'melody') {
-      for (let s = 0; s < TOTAL_EIGHTHS; s++) {
+      for (let s = 0; s < TOTAL_SIXTEENTHS; s++) {
         if (state.songMelodyPlan[s]) delete state.songMelodyPlan[s].playedNorm;
         if (state.songCounterPlan[s]) delete state.songCounterPlan[s].playedNorm;
       }

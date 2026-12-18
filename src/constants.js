@@ -15,11 +15,20 @@ export const COUNTER_MIN_LOG = Math.log2(COUNTER_MIN_HZ);
 export const COUNTER_MAX_LOG = Math.log2(COUNTER_MAX_HZ);
 
 export const BARS = 8;
-export const EIGHTHS_PER_BAR = 8;
-export const TOTAL_EIGHTHS = BARS * EIGHTHS_PER_BAR; // 64 slots
+export const SIXTEENTHS_PER_BAR = 16;
+export const TOTAL_SIXTEENTHS = BARS * SIXTEENTHS_PER_BAR; // 128 slots
 export const CURVE_POINTS = 64;
 export const FIELD_SAMPLES = 260;
 export const MAX_PARTIALS = 7;
+
+// Metric strength for each 16th-note position in a 4/4 bar (0..15)
+// Strong beats demand consonance; weak off-beat 16ths allow passing tones & suspensions
+export const METRIC_WEIGHTS = [
+  1.00, 0.16, 0.38, 0.22,
+  0.64, 0.16, 0.36, 0.24,
+  0.84, 0.16, 0.38, 0.22,
+  0.62, 0.18, 0.42, 0.26
+];
 
 export const TIMELINE_LEFT_GUTTER = 46;
 export const TIMELINE_TOP_RAIL = 24;
@@ -133,7 +142,7 @@ export const FEELS = [
 
 export const PHRASE_NAMES = [
   'A • Statement',
-  "A' • Question",
+  "A' • Development",
   'B • Contrast',
   "A'' • Resolution"
 ];

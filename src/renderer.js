@@ -12,7 +12,7 @@ import {
   TIMELINE_BOT_PAD,
   TIMELINE_LEFT_GUTTER,
   TIMELINE_TOP_RAIL,
-  TOTAL_EIGHTHS,
+  TOTAL_SIXTEENTHS,
   TUNING_WORLDS,
   clamp,
   freqToNoteInfo,
@@ -174,26 +174,27 @@ export function createRenderer(dom, state) {
     tCtx.lineTo(W, TIMELINE_TOP_RAIL);
     tCtx.stroke();
 
-    // 3. Lead (M) & Counter (C) Note Blocks aligned to the Left Pitch Staff
-    const slotW = plotW / TOTAL_EIGHTHS;
+    // 3. Lead (M) & Counter (C) Note Blocks aligned to the Left Pitch Staff (16th-note grid)
+    const slotW = plotW / TOTAL_SIXTEENTHS;
     if (state.lead.enabled) {
-      for (let s = 0; s < TOTAL_EIGHTHS; s++) {
+      for (let s = 0; s < TOTAL_SIXTEENTHS; s++) {
         const n = state.songMelodyPlan[s];
         if (!n) continue;
         const nx = leftX + s * slotW;
-        const nw = Math.max(5, n.dur * slotW - 3);
+        const visualDur = n.staccato ? Math.max(0.75, n.dur * 0.55) : n.dur;
+        const nw = Math.max(4, visualDur * slotW - 2);
         const normVal =
           n.playedNorm !== undefined
             ? n.playedNorm
-            : sampleCurve(state.curves.melody, (s + 0.5) / TOTAL_EIGHTHS);
+            : sampleCurve(state.curves.melody, (s + 0.5) / TOTAL_SIXTEENTHS);
         const ny = TIMELINE_TOP_RAIL + (1 - normVal) * plotH;
-        const isNow = s === state.lastEighthIdx && state.lead.sounding;
+        const isNow = s === state.lastSixteenthIdx && state.lead.sounding;
 
-        tCtx.fillStyle = isNow ? 'rgba(125, 211, 252, 0.95)' : 'rgba(56, 189, 248, 0.34)';
-        drawRoundedRect(tCtx, nx + 1, ny - 5, nw, 10, 3.5);
+        tCtx.fillStyle = isNow ? 'rgba(125, 211, 252, 0.95)' : 'rgba(56, 189, 248, 0.36)';
+        drawRoundedRect(tCtx, nx + 0.5, ny - 5, nw, 10, 3);
         tCtx.fill();
 
-        if (state.showNotes && (isNow || n.dur >= 3)) {
+        if (state.showNotes && (isNow || n.dur >= 4)) {
           const hz = n.playedHz || Math.pow(2, normToLeadLog(normVal));
           const ni = freqToNoteInfo(hz);
           tCtx.fillStyle = isNow ? '#e0f2fe' : 'rgba(186, 230, 253, 0.72)';
@@ -207,21 +208,22 @@ export function createRenderer(dom, state) {
     }
 
     if (state.counter.enabled) {
-      for (let s = 0; s < TOTAL_EIGHTHS; s++) {
+      for (let s = 0; s < TOTAL_SIXTEENTHS; s++) {
         const cn = state.songCounterPlan[s];
         if (!cn) continue;
         const nx = leftX + s * slotW;
-        const nw = Math.max(5, cn.dur * slotW - 3);
+        const visualDur = cn.staccato ? Math.max(0.75, cn.dur * 0.55) : cn.dur;
+        const nw = Math.max(4, visualDur * slotW - 2);
         const fallbackNorm = Math.max(
           0.06,
-          sampleCurve(state.curves.melody, (s + 0.5) / TOTAL_EIGHTHS) - 0.17
+          sampleCurve(state.curves.melody, (s + 0.5) / TOTAL_SIXTEENTHS) - 0.17
         );
         const normVal = cn.playedNorm !== undefined ? Math.max(0.04, cn.playedNorm) : fallbackNorm;
         const ny = TIMELINE_TOP_RAIL + (1 - normVal) * plotH;
-        const isNow = s === state.lastEighthIdx && state.counter.sounding;
+        const isNow = s === state.lastSixteenthIdx && state.counter.sounding;
 
-        tCtx.fillStyle = isNow ? 'rgba(240, 171, 252, 0.94)' : 'rgba(232, 121, 249, 0.36)';
-        drawRoundedRect(tCtx, nx + 1, ny - 3.5, nw, 7.5, 3);
+        tCtx.fillStyle = isNow ? 'rgba(240, 171, 252, 0.94)' : 'rgba(232, 121, 249, 0.38)';
+        drawRoundedRect(tCtx, nx + 0.5, ny - 3.5, nw, 7.5, 2.5);
         tCtx.fill();
 
         if (state.showNotes && isNow) {

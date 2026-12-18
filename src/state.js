@@ -1,4 +1,4 @@
-import { BARS, CURVE_POINTS, FIELD_SAMPLES, TOTAL_EIGHTHS } from './constants.js';
+import { BARS, CURVE_POINTS, FIELD_SAMPLES, TOTAL_SIXTEENTHS } from './constants.js';
 
 export function createInitialState() {
   return {
@@ -6,10 +6,15 @@ export function createInitialState() {
     playing: false,
     bpm: 88,
     playhead: 0, // 0..1 across 8 bars
-    lastEighthIdx: -1,
+    lastSixteenthIdx: -1,
     lastBarIdx: -1,
     selectedBar: 0,
     loopBarIdx: -1, // -1 = full 8 bars, 0..7 = loop selected bar
+
+    // Rhythmic Feel & Space
+    swing: 0.16,            // 0..0.45
+    rhythmComplexity: 0.65, // 0..1 (scales Euclidean density, bassline activity, comping & 16ths)
+    delayMix: 0.28,         // 0..0.65 (tempo-synced dotted-8th stereo ping-pong delay)
 
     // Global Tuning World
     worldIdx: 0,
@@ -50,6 +55,7 @@ export function createInitialState() {
     // Bass (index 0) + Chord Voices (index 1..N-1)
     voiceCount: 4,
     voices: [],
+    pendingSuspension: null, // { voiceIdx, resolveX, barIdx }
 
     // Lead Melody (M)
     lead: {
@@ -68,7 +74,7 @@ export function createInitialState() {
     // Counter-Melody (C)
     counter: {
       enabled: true,
-      style: 'echo', // 'echo' | 'contrary' | 'duet'
+      style: 'echo', // 'echo' | 'contrary' | 'duet' | 'canon'
       x: Math.log2(330),
       targetX: Math.log2(330),
       prevX: Math.log2(330),
@@ -82,8 +88,10 @@ export function createInitialState() {
     grooveEnabled: true,
     motifSeedA: [],
     motifSeedB: [],
-    songMelodyPlan: new Array(TOTAL_EIGHTHS).fill(null),
-    songCounterPlan: new Array(TOTAL_EIGHTHS).fill(null),
+    motifIntervalsA: [], // Actual log-pitch deltas played by Lead during Phrase A
+    leadHistory: [],     // Recent { slot, xLog, deltaLog } for imitative Canon counterpoint
+    songMelodyPlan: new Array(TOTAL_SIXTEENTHS).fill(null),
+    songCounterPlan: new Array(TOTAL_SIXTEENTHS).fill(null),
 
     // Spectral Memory (short-term repulsion hills)
     memoryHills: [],
@@ -107,7 +115,7 @@ export function createInitialState() {
 
     // Pointer Interaction State
     draggingVoiceIdx: -1, // -1 none, 0..N-1 chord/bass, -2 lead M, -3 counter C
-    draggingCurve: null, // 'melody' | 'tension' | 'morph' | 'variation' | 'scrub' | null
+    draggingCurve: null,  // 'melody' | 'tension' | 'morph' | 'variation' | 'scrub' | null
     hoveredCurve: null,
     hoverTimelineX: -1,
     hoverTimelineY: -1,
