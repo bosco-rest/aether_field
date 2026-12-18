@@ -53,6 +53,12 @@ Uses Node's built-in test runner (Node 18+, zero external packages):
 npm test
 ```
 
+### Regenerate the Stylesheet
+`styles/tailwind.css` is a generated file that is committed, so the page needs no build step. Regenerate it only after using a Tailwind class the app did not use before:
+```bash
+echo '@tailwind base;@tailwind components;@tailwind utilities;' | npx tailwindcss@3.4.17 -i - -o styles/tailwind.css --minify
+```
+
 ### Deploy on GitHub Pages (Optional)
 Push this repository to GitHub and enable **Settings → Pages → Deploy from a branch** (`main`, root `/`) for an instant live web app.
 
